@@ -1,0 +1,228 @@
+package generate
+//goxorm.tmpl is a template file for this code generation
+//自动生成的代码，请勿修改，新增自定义接口请在自定义文件中添加
+   {{ $hasName := false }}
+   {{range .Tables}}
+   {{$table := .}}
+   {{- range .ColumnsSeq -}}{{- $col := $table.GetColumn . -}}
+       {{- if eq $col.Name "name" }}{{$hasName = true}}
+       {{end -}}
+   {{- end }}
+   {{end}}
+   {{$ilen := len .Imports}}
+    {{if gt $ilen 0}}
+    import (
+      {{range .Imports}}"{{.}}"{{end}}
+       "xorm.io/builder"
+       "time"
+       "<module_name>/pkg/model"
+    )
+    {{end}}
+    {{if eq $ilen 0}}
+    import "xorm.io/builder"
+    import "<module_name>/pkg/model"
+    {{end}}
+    {{range .Tables}}
+    type {{TableMapper .Name}} struct {
+    {{$table := .}}
+    {{range .ColumnsSeq}}{{$col := $table.GetColumn .}}	{{ColumnMapper $col.Name}}	*{{Type $col}} {{if or (eq $col.Name "created") (eq $col.Name "updated") (eq $col.Name "deleted")}} `xorm:"{{$col.Name}}"` //{{Tag $table $col}} {{else}} `{{Tag $table $col}}` {{end}}
+    {{end}}
+    }
+    func (m *{{TableMapper .Name}}) TableName() string {
+    	return "{{$table.Name}}"
+    }
+
+    func (m *{{TableMapper .Name}}) Get() (bool, error) {
+    	has, err := model.SEngine.Table("{{$table.Name}}").Get(m)
+        return has, err
+    }
+    func (m *{{TableMapper .Name}}) Find() ([]{{TableMapper .Name}}, error) {
+    	var mList []{{TableMapper .Name}}
+    	err:=model.SEngine.Table("{{$table.Name}}").Find(&mList, m)
+    	return mList, err
+    }
+    func (m *{{TableMapper .Name}}) Insert() (int64, error) {
+    	return model.MEngine.Table("{{$table.Name}}").Insert(m)
+    }
+    func (m *{{TableMapper .Name}}) Update(condition *{{TableMapper .Name}},cols ...string) (int64, error) {
+    	if len(cols) == 0 {
+    		return model.MEngine.Table("{{$table.Name}}").Update(m,condition)
+    	}
+    	return model.MEngine.Table("{{$table.Name}}").Cols(cols...).Update(m,condition)
+    }
+    {{if eq $hasName true }}
+    func (m *{{TableMapper .Name}}) UpdateByName() (int64, error) {
+    	return model.MEngine.Table("{{$table.Name}}").Update(m,builder.Eq{"name": m.Name})
+    }
+    func (m *{{TableMapper .Name}}) DeleteByName() (int64, error) {
+    	return model.MEngine.Table("{{$table.Name}}").Delete(m,builder.Eq{"name": m.Name})
+    }
+    {{end}}
+    func (m *{{TableMapper .Name}}) Delete() (int64, error) {
+    	return model.MEngine.Table("{{$table.Name}}").Delete(m)
+    }
+
+    func (m *{{TableMapper .Name}}) ListByQuery(query string,queryField []string, between string,LessVal, MoreVal string,orderBy string,limit,offSet int ) ([]{{TableMapper .Name}}, error) {
+    	mList := make([]{{TableMapper .Name}}, 0)
+	    session := model.SEngine.NewSession()
+	    defer session.Close()
+	    if query != "" && len(queryField) > 0 {
+		    builderQuery := builder.NewCond()
+		    for _, field := range queryField {
+			    builderQuery=builderQuery.Or(builder.Like{field, "%"+query+"%"})
+		    }
+		    session = session.Where(builderQuery)
+	    }
+		if between != "" {
+    		builderQuery := builder.NewCond()
+    		if LessVal != "" {
+    			builderQuery = builderQuery.And(builder.Gte{between: LessVal})
+    		}
+    		if MoreVal != "" {
+    			builderQuery = builderQuery.And(builder.Lte{between: MoreVal})
+    		}
+    		if LessVal != "" || MoreVal != "" {
+    			session = session.Where(builderQuery)
+    		}
+    	}
+	    if orderBy==""{
+		    orderBy="id"
+	    }
+	    if limit==0{
+           	 err := session.Desc(orderBy).Find(&mList,m)
+           	 return mList, err
+        }
+	    err := session.Desc(orderBy).Limit(limit, offSet).Find(&mList,m)
+	    return mList, err
+    }
+    func (m *{{TableMapper .Name}}) CountByQuery(query string,queryField []string,between string,LessVal, MoreVal string) (int64, error) {
+	    session := model.SEngine.NewSession()
+	    defer session.Close()
+	    if query != "" && len(queryField) > 0 {
+		    builderQuery := builder.NewCond()
+		    for _, field := range queryField {
+			    builderQuery=builderQuery.Or(builder.Like{field, "%"+query+"%"})
+		    }
+		    session = session.Where(builderQuery)
+	    }
+		if between != "" {
+    		builderQuery := builder.NewCond()
+    		if LessVal != "" {
+    			builderQuery = builderQuery.And(builder.Gte{between: LessVal})
+    		}
+    		if MoreVal != "" {
+    			builderQuery = builderQuery.And(builder.Lte{between: MoreVal})
+    		}
+    		if LessVal != "" || MoreVal != "" {
+    			session = session.Where(builderQuery)
+    		}
+    	}
+	    return session.Count(m)
+    }
+
+   func (m *{{TableMapper .Name}}) ListCols(cols []string, between string,LessVal, MoreVal string,limit *int, start ...int) ([]{{TableMapper .Name}}, error) {
+    	mList := make([]{{TableMapper .Name}}, 0)
+    	session := model.SEngine.NewSession()
+    	defer session.Close()
+    	if len(cols) > 0 {
+    		session = session.Cols(cols...)
+    	}
+     	if between != "" {
+     		builderQuery := builder.NewCond()
+     		if LessVal != "" {
+     			builderQuery = builderQuery.And(builder.Gte{between: LessVal})
+     		}
+     		if MoreVal != "" {
+     			builderQuery = builderQuery.And(builder.Lte{between: MoreVal})
+     		}
+     		if LessVal != "" || MoreVal != "" {
+     			session = session.Where(builderQuery)
+     		}
+     	}
+    	var err error
+    	if limit == nil || *limit == 0{
+    		err = session.Find(&mList)
+    	} else if start == nil || len(start) == 0 {
+    		err = session.Limit(*limit).Find(&mList,m)
+    	}else{
+    		err = session.Limit(*limit, start[0]).Find(&mList,m)
+    	}
+    	return mList, err
+    }
+  func (m *{{TableMapper .Name}}) ListByNotNull(cols []string, notNullCols []string, between string,LessVal, MoreVal string,limit *int, start ...int) ([]{{TableMapper .Name}}, error) {
+    	mList := make([]{{TableMapper .Name}}, 0)
+    	session := model.SEngine.NewSession()
+    	defer session.Close()
+	    if len(notNullCols) > 0 {
+		    for _, col := range notNullCols {
+			    session =session.Where(col + " is not null")
+		    }
+	    }
+    	if len(cols) > 0 {
+    		session = session.Cols(cols...)
+    	}
+    	if between != "" {
+    		builderQuery := builder.NewCond()
+    		if LessVal != "" {
+    			builderQuery = builderQuery.And(builder.Gte{between: LessVal})
+    		}
+    		if MoreVal != "" {
+    			builderQuery = builderQuery.And(builder.Lte{between: MoreVal})
+    		}
+    		if LessVal != "" || MoreVal != "" {
+    			session = session.Where(builderQuery)
+    		}
+    	}
+    	var err error
+    	if limit == nil || *limit == 0{
+    		err = session.Find(&mList)
+    	} else if start == nil || len(start) == 0 {
+    		err = session.Limit(*limit).Find(&mList,m)
+    	}else{
+    		err = session.Limit(*limit, start[0]).Find(&mList,m)
+    	}
+    	return mList, err
+    }
+
+    func (m *{{TableMapper .Name}}) FindColsIn(field string,values []interface{},col string,between string,LessVal, MoreVal string) ([]string, error) {
+        var cols []string
+    	session := model.SEngine.NewSession().Table(m.TableName())
+    	defer session.Close()
+	    if len(values) > 0 && field != "" {
+		    session = session.In(field, values)
+	    }
+	    session =session.Where(col + " is not null")
+	  	if between != "" {
+      		builderQuery := builder.NewCond()
+      		if LessVal != "" {
+      			builderQuery = builderQuery.And(builder.Gte{between: LessVal})
+      		}
+      		if MoreVal != "" {
+      			builderQuery = builderQuery.And(builder.Lte{between: MoreVal})
+      		}
+      		if LessVal != "" || MoreVal != "" {
+      			session = session.Where(builderQuery)
+      		}
+      	}
+	    err := session.Cols(col).Distinct(col).Find(&cols,m)
+        return cols, err
+    }
+    func (m *{{TableMapper .Name}}) FindIn(field string,values []interface{},cols []string, notNullCols []string) ([]{{TableMapper .Name}}, error) {
+        var mList []{{TableMapper .Name}}
+    	session := model.SEngine.NewSession()
+    	defer session.Close()
+	    if len(values) > 0 && field != "" {
+		    session = session.In(field, values)
+	    }
+	    if len(notNullCols) > 0 {
+		    for _, col := range notNullCols {
+			    session =session.Where(col + " is not null")
+		    }
+	    }
+    	if len(cols) > 0 {
+    		session = session.Cols(cols...).Distinct(cols...)
+    	}
+	    err := session.Find(&mList,m)
+        return mList, err
+    }
+    {{end}}

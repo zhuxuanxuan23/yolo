@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"text/template"
 )
 
@@ -66,29 +67,31 @@ func (r *Rander) InitPkg() error {
 	tplFS := GetTemplateFS()
 
 	templates := []templateItem{
-		{"cmd/server.go.tmpl", "cmd/server.go"},
-		{"config/dev.yaml.tmpl", "etc/dev.yaml"},
-		{"config/dev-all.yaml.tmpl", "etc/dev-all.yaml"},
-		{"config/config.go.tmpl", "pkg/config/config.go"},
-		{"config/log.go.tmpl", "pkg/config/log.go"},
-		{"config/define.go.tmpl", "pkg/config/define.go"},
-		{"service/service.go.tmpl", "pkg/service/service.go"},
-		{"controller/typedef.go.tmpl", "pkg/controller/typedef.go"},
-		{"controller/controller.go.tmpl", "pkg/controller/controller.go"},
-		{"router/url.go.tmpl", "pkg/router/url.go"},
-		{"router/middleware.go.tmpl", "pkg/router/middleware.go"},
-		{"util/cm/cm.go.tmpl", "pkg/util/cm/cm.go"},
-		{"model/base.go.tmpl", "pkg/model/base.go"},
-		{"makefile/Makefile.tmpl", "Makefile"},
-		{"gitignore/.gitignore.tmpl", ".gitignore"},
-		{"script/deploy.sh.tmpl", "script/deploy.sh"},
-		{"script/mysql/init.sql.tmpl", "script/mysql/init.sql"},
-		{"script/mysql/xorm-reverse.yml.tmpl", "script/mysql/xorm-reverse.yml"},
-		{"script/mysql/reverse.sh.tmpl", "script/mysql/reverse.sh"},
+		{"cmd/server.go.tmpl", "cmd/server.go", false},
+		{"config/dev.yaml.tmpl", "etc/dev.yaml", false},
+		{"config/dev-all.yaml.tmpl", "etc/dev-all.yaml", false},
+		{"config/config.go.tmpl", "pkg/config/config.go", false},
+		{"config/log.go.tmpl", "pkg/config/log.go", false},
+		{"config/define.go.tmpl", "pkg/config/define.go", false},
+		{"service/service.go.tmpl", "pkg/service/service.go", false},
+		{"controller/typedef.go.tmpl", "pkg/controller/typedef.go", false},
+		{"controller/controller.go.tmpl", "pkg/controller/controller.go", false},
+		{"router/url.go.tmpl", "pkg/router/url.go", false},
+		{"router/middleware.go.tmpl", "pkg/router/middleware.go", false},
+		{"util/cm/cm.go.tmpl", "pkg/util/cm/cm.go", false},
+		{"model/base.go.tmpl", "pkg/model/base.go", false},
+		{"makefile/Makefile.tmpl", "Makefile", false},
+		{"gitignore/.gitignore.tmpl", ".gitignore", false},
+		{"script/deploy.sh.tmpl", "script/deploy.sh", false},
+		{"script/mysql/init.sql.tmpl", "script/mysql/init.sql", false},
+		{"script/mysql/xorm-reverse.yml.tmpl", "script/mysql/xorm-reverse.yml", false},
+		{"script/mysql/reverse.sh.tmpl", "script/mysql/reverse.sh", false},
+		// goxorm.tmpl 是 xorm reverse 的代码生成模板，本身含模板语法，不能由 yolo 解析，仅原样复制并替换 <module_name>
+		{"script/mysql/goxorm.tmpl", "script/mysql/goxorm.tmpl", true},
 	}
 
 	for _, item := range templates {
-		if err := r.renderTemplate(tplFS, item.source, item.target); err != nil {
+		if err := r.renderTemplate(tplFS, item.source, item.target, item.raw); err != nil {
 			return err
 		}
 	}
@@ -99,17 +102,25 @@ func (r *Rander) InitPkg() error {
 type templateItem struct {
 	source string
 	target string
+	raw    bool
 }
 
-func (r *Rander) renderTemplate(tplFS fs.FS, source, target string) error {
+func (r *Rander) renderTemplate(tplFS fs.FS, source, target string, raw ...bool) error {
 	tplContent, err := fs.ReadFile(tplFS, source)
 	if err != nil {
 		return ErrorWithCode(ErrReadTemplate, fmt.Errorf("template: %s, error: %w", source, err))
 	}
 
-	rendered, err := r.GenerateFile(string(tplContent))
-	if err != nil {
-		return err
+	// raw 模板（如 goxorm.tmpl）含自身模板语法，不能由 yolo 解析，仅原样复制并替换占位符
+	isRaw := len(raw) > 0 && raw[0]
+	var rendered []byte
+	if isRaw {
+		rendered = []byte(strings.ReplaceAll(string(tplContent), "<module_name>", r.ProjectName))
+	} else {
+		rendered, err = r.GenerateFile(string(tplContent))
+		if err != nil {
+			return err
+		}
 	}
 
 	targetFile := filepath.Join(r.ProjectName, target)
