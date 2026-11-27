@@ -1,0 +1,32 @@
+package controller
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+// JsonResp 统一响应结构，reqId 用于前端排查问题
+type JsonResp struct {
+	Status int         `json:"status"`
+	Msg    string      `json:"msg"`
+	Data   interface{} `json:"data"`
+	ReqId  string      `json:"reqId,omitempty"`
+}
+
+func respOk(c *gin.Context, data interface{}, reqId string) {
+	c.JSON(http.StatusOK, JsonResp{
+		Status: 0,
+		Msg:    "ok",
+		Data:   data,
+		ReqId:  reqId,
+	})
+}
+
+func respError(c *gin.Context, msg string, reqId string) {
+	c.JSON(http.StatusOK, JsonResp{
+		Status: -1,
+		Msg:    msg,
+		ReqId:  reqId,
+	})
+}

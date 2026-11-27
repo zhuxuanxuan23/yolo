@@ -1,0 +1,68 @@
+package router
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v4"
+
+	"{{.ProjectName}}/pkg/config"
+	"{{.ProjectName}}/pkg/util/cm"
+)
+
+// DefaultAuth 只要求登录，解析 JWT 并写入 username/role
+func DefaultAuth(c *gin.Context) {
+	username, role, err := parseJWT(c)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"msg": "unauthorized"})
+		c.Abort()
+		return
+	}
+	c.Set("username", username)
+	c.Set("role", role)
+	c.Next()
+}
+
+// RoleAuth 要求登录且具有写权限角色（admin/editor）
+func RoleAuth(c *gin.Context) {
+	username, role, err := parseJWT(c)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"msg": "unauthorized"})
+		c.Abort()
+		return
+	}
+	c.Set("username", username)
+	c.Set("role", role)
+
+	if !cm.In(role, []string{"admin", "editor"}) {
+		c.JSON(http.StatusForbidden, gin.H{"msg": "forbidden"})
+		c.Abort()
+		return
+	}
+	c.Next()
+}
+
+func parseJWT(c *gin.Context) (username, role string, err error) {
+	authHeader := c.GetHeader("Authorization")
+	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+	if tokenStr == "" {
+		return "", "", jwt.ErrSignatureInvalid
+	}
+
+	token, err := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
+		return []byte(config.Config().Secret), nil
+	})
+	if err != nil || !token.Valid {
+		return "", "", err
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return "", "", jwt.ErrSignatureInvalid
+	}
+
+	username, _ = claims["username"].(string)
+	role, _ = claims["role"].(string)
+	return username, role, nil
+}

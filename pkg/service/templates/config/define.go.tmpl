@@ -1,0 +1,15 @@
+package config
+
+// 通用错误消息模板
+const (
+	FileReadError   = "read file error: %v"
+	FileWriteError  = "write file error: %v"
+	JsonDecodeError = "json decode failed: %v"
+)
+
+// 角色常量（与 model 层保持一致，集中定义避免重复）
+const (
+	RoleAdmin = "admin"
+	RoleRD    = "rd"
+	RoleOP    = "op"
+)

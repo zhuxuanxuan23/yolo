@@ -1,0 +1,5 @@
+cd ..
+cd cmd
+go build -o {{.ProjectName}}
+chmod +x {{.ProjectName}}
+nohup ./{{.ProjectName}} -c ../etc/test.yaml> output.log 2>&1 &

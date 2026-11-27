@@ -1,0 +1,18 @@
+kind: reverse
+name: mydb
+source:
+  database: mysql
+  conn_str: '{{.MySQLSlave}}'
+targets:
+  - type: codes
+    include_tables:
+      # 从 init.sql 中提取所有 CREATE TABLE 的表名
+    exclude_tables:
+      - c
+    table_mapper: snake
+    column_mapper: GonicMapper
+    table_prefix: ""
+    multiple_files: true
+    language: golang
+    template_path: goxorm.tmpl
+    output_dir: ../../pkg/model/generate

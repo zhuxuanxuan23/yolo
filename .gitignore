@@ -1,0 +1,13 @@
+# IDE 配置目录
+.idea/
+.kiro/
+
+# Go 编译产物
+yolo
+*.exe
+*.test
+*.out
+
+# 构建产物
+dist/
+bin/

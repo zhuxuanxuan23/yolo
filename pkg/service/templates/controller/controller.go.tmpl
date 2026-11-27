@@ -1,0 +1,20 @@
+package controller
+
+import (
+	"github.com/gin-gonic/gin"
+
+	"{{.ProjectName}}/pkg/config"
+	"{{.ProjectName}}/pkg/service"
+)
+
+func Liveness(c *gin.Context) {
+	logEntry, reqId := config.NewLogEntry()
+	logEntry.Infof("[Liveness] check start")
+
+	if err := service.Liveness(); err != nil {
+		logEntry.Errorf("[Liveness] err=%v", err)
+		respError(c, err.Error(), reqId)
+		return
+	}
+	respOk(c, "ok", reqId)
+}

@@ -1,0 +1,31 @@
+GOBASE=/usr/local/go
+GOCMD=$(GOBASE)/bin/go
+
+RELEASE=/opt/{{.ProjectName}}
+
+all: {{.ProjectName}}
+
+{{.ProjectName}}:
+	$(GOCMD) env -w GO111MODULE=on
+	$(GOCMD) env -w GOPROXY=https://goproxy.cn,direct
+	cd cmd && $(GOCMD) build -o $(RELEASE)/cmd/{{.ProjectName}} server.go && cd ..
+	/bin/cp -rf etc $(RELEASE)/
+	/bin/cp -rf script $(RELEASE)/
+	cd /opt && tar zcf {{.ProjectName}}.tar.gz {{.ProjectName}}
+
+clean:
+	$(GOCMD) clean
+	/bin/rm -rf $(RELEASE)/*
+	/bin/rm -f /opt/{{.ProjectName}}.tar.gz
+
+test:
+	cd $(RELEASE)/cmd && ./{{.ProjectName}} -c ../etc/dev.yaml
+
+prod:
+	cd $(RELEASE)/cmd && ./{{.ProjectName}} -c ../etc/prod.yaml
+
+help:
+	@echo "make 编译{{.ProjectName}}代码, 生成相关二进制文件"
+	@echo "make clean 删除编译文件"
+	@echo "make test 测试开发环境运行"
+	@echo "make prod 测试prod环境运行"
