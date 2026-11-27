@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/jotiao/yolo/pkg/service"
+	"github.com/zhuxuanxuan23/yolo/pkg/service"
 )
 
 var (
