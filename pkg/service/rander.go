@@ -13,6 +13,7 @@ import (
 type Rander struct {
 	ProjectName string
 	ProjectPort int
+	MySQLSlave  string
 	verbose     bool
 }
 
@@ -28,6 +29,8 @@ func NewRander(projectName string, projectPort int, opts ...RanderOption) *Rande
 	r := &Rander{
 		ProjectName: projectName,
 		ProjectPort: projectPort,
+		// MySQLSlave 从 dev.yaml 模板的 mysql.slave 字段推导，用于 xorm-reverse.yml 的 conn_str
+		MySQLSlave: fmt.Sprintf("root:@tcp(127.0.0.1:3306)/%s?charset=utf8", projectName),
 	}
 	for _, opt := range opts {
 		opt(r)
