@@ -144,17 +144,27 @@ func (r *Rander) RunGoMod() error {
 	}
 	r.log("go mod init %s", r.ProjectName)
 
-	// 固定 Go 版本为 1.20，确保生成的项目与规范一致
-	command = fmt.Sprintf("cd %s && go mod edit -go=1.20", r.ProjectName)
+	// 固定 Go 版本为 1.22，确保生成的项目与规范一致
+	command = fmt.Sprintf("cd %s && go mod edit -go=1.22", r.ProjectName)
 	if err := exec.Command("/bin/bash", "-c", command).Run(); err != nil {
-		return ErrorWithCode(ErrGoMod, fmt.Errorf("go mod edit -go=1.20 failed: %w", err))
+		return ErrorWithCode(ErrGoMod, fmt.Errorf("go mod edit -go=1.22 failed: %w", err))
 	}
-	r.log("go mod edit -go=1.20")
+	r.log("go mod edit -go=1.22")
 
-	command = fmt.Sprintf("cd %s && go mod tidy", r.ProjectName)
-	if err := exec.Command("/bin/bash", "-c", command).Run(); err != nil {
-		return ErrorWithCode(ErrGoMod, fmt.Errorf("go mod tidy failed: %w", err))
+	// 固定核心依赖版本（兼容 Go 1.22），避免 go mod tidy 拉取要求更高 Go 版本的最新依赖
+	depCmd := fmt.Sprintf(
+		"cd %s && go get github.com/gin-gonic/gin@v1.9.1 github.com/gin-contrib/cors@v1.4.0 github.com/go-sql-driver/mysql@v1.7.1 xorm.io/xorm@v1.3.4 github.com/sirupsen/logrus@v1.9.3 github.com/golang-jwt/jwt/v4@v4.5.2 github.com/google/uuid@v1.6.0 gopkg.in/yaml.v2@v2.4.0",
+		r.ProjectName,
+	)
+	if err := exec.Command("/bin/bash", "-c", depCmd).Run(); err != nil {
+		return ErrorWithCode(ErrGoMod, fmt.Errorf("go get deps failed: %w", err))
 	}
-	r.log("go mod tidy")
+	r.log("go get core dependencies")
+
+	command = fmt.Sprintf("cd %s && go mod tidy -go=1.22", r.ProjectName)
+	if err := exec.Command("/bin/bash", "-c", command).Run(); err != nil {
+		return ErrorWithCode(ErrGoMod, fmt.Errorf("go mod tidy -go=1.22 failed: %w", err))
+	}
+	r.log("go mod tidy -go=1.22")
 	return nil
 }
